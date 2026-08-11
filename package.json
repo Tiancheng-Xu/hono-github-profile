@@ -1,0 +1,35 @@
+{
+  "name": "hono-github-profile",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "clean": "rm -rf dist",
+    "build": "pnpm clean && pnpm build:api && pnpm build:pages",
+    "build:api": "tsc -p tsconfig.build.json",
+    "build:pages": "tsx scripts/build-pages.ts",
+    "check-types": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.functions.json",
+    "test": "vitest run",
+    "check": "pnpm test && pnpm check-types && pnpm build"
+  },
+  "dependencies": {
+    "@aws-sdk/client-secrets-manager": "^3.1106.0",
+    "@hono/node-server": "^2.0.12",
+    "drizzle-orm": "^0.45.2",
+    "esbuild": "^0.28.2",
+    "hono": "^4.12.32",
+    "postgres": "^3.4.9",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20260811.1",
+    "@types/aws-lambda": "^8.10.162",
+    "@types/node": "^24.10.13",
+    "drizzle-kit": "^0.31.10",
+    "tsx": "^4.21.0",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.10"
+  },
+  "packageManager": "pnpm@11.17.0"
+}

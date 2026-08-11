@@ -1,0 +1,32 @@
+name: Verify
+
+on:
+  pull_request:
+  push:
+    branches-ignore:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.17.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: aws-actions/setup-sam@v2
+      - name: Install locked dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Test, type-check and build
+        run: pnpm check
+      - name: Validate workload template
+        run: sam validate --template-file infra/workload.yaml --lint
+      - name: Build both Lambda artifacts
+        run: sam build --template-file infra/workload.yaml
