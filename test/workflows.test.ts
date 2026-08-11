@@ -28,4 +28,18 @@ describe("delivery workflows", () => {
     expect(contents).not.toContain("AWS_ACCESS_KEY_ID");
     expect(contents).not.toContain("AWS_SECRET_ACCESS_KEY");
   });
+
+  it("uses the lockfile-pinned Wrangler instead of downloading the latest CLI", async () => {
+    const release = await workflow("release.yml");
+    const preview = await workflow("pages-preview.yml");
+    const packageJson = JSON.parse(
+      await readFile(new URL("../package.json", import.meta.url), "utf8"),
+    ) as { devDependencies?: Record<string, string> };
+
+    expect(packageJson.devDependencies?.wrangler).toBe("4.115.0");
+    expect(release).toContain("pnpm exec wrangler pages deploy");
+    expect(preview).toContain("pnpm exec wrangler pages deploy");
+    expect(release).not.toContain("npx wrangler");
+    expect(preview).not.toContain("npx wrangler");
+  });
 });
