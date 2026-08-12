@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>GitHub Profile Lab · 工作证明</title>
+  <style>
+    :root{font-family:Inter,ui-sans-serif,system-ui,sans-serif;color:#eaf4ff;background:#07111d;line-height:1.6}*{box-sizing:border-box}html,body{max-width:100%;overflow-x:hidden}body{margin:0;background:radial-gradient(circle at 90% 0,#163b52 0,transparent 28%),#07111d}a{color:#c8fa73}.shell{width:min(1180px,calc(100% - 32px));margin:auto;padding:24px 0 64px}.nav{display:flex;gap:10px;flex-wrap:wrap}.nav a{min-height:44px;padding:10px 14px;border:1px solid #315067;border-radius:999px;text-decoration:none}.nav a[aria-current=page]{background:#c8fa73;color:#102000;border-color:#c8fa73}.hero{padding:72px 0 36px}.eyebrow{color:#c8fa73;font-weight:900;letter-spacing:.14em}h1{max-width:100%;font-size:clamp(42px,8vw,82px);line-height:1;margin:12px 0;letter-spacing:-.05em;overflow-wrap:anywhere}.lede{color:#a8bfd0;max-width:820px;font-size:18px}.panel{min-width:0;margin-top:22px;background:#0d1d2d;border:1px solid #294a62;border-radius:24px;padding:22px;overflow:hidden}.panel h2{margin-top:0}.panel>a{display:block;max-width:100%}.architecture{display:block;width:100%;max-width:100%;height:auto;border-radius:16px;background:#f8fbff}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.item{background:#0d1d2d;border:1px solid #294a62;border-radius:20px;padding:20px}.badge{display:inline-flex;padding:4px 9px;border-radius:999px;background:#17344b;color:#c8fa73;font-size:12px;font-weight:900}.status-local{color:#facc15}.status-cloud{color:#94a3b8}table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;vertical-align:top;padding:12px;border-bottom:1px solid #294a62}th{color:#c8fa73}.proof-list{display:grid;gap:10px;margin:0;padding-left:20px;color:#b9cad7}footer{margin-top:52px;border-top:1px solid #294a62;padding-top:22px;display:flex;gap:18px;flex-wrap:wrap}@media(max-width:760px){.grid{grid-template-columns:1fr}.shell{width:calc(100% - 20px);max-width:1180px}.hero{padding-top:46px}h1{font-size:clamp(36px,11vw,54px)}.panel{padding:14px;border-radius:18px}table{display:block;overflow:auto}}
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <nav class="nav" aria-label="项目导航"><a href="https://baby2b.online/">作品集首页</a><a href="/labs/github-profile">项目主页</a><a href="/evidence/" aria-current="page">工作证明</a></nav>
+    <header class="hero"><div class="eyebrow">EVIDENCE · SECURITY · DELIVERY</div><h1>从一次性 Token<br/>到私网 PostgreSQL</h1><p class="lede">这不是截图集合，而是可追溯的交付记录。Cloudflare PR Preview 已有真实 URL 和 Action Run；AWS Stack、健康检查和数据库行仍保持“待验证”，不把局部成功写成全链路完成。</p></header>
+
+    <section class="panel"><h2>完整架构</h2><p>蓝色为运行请求，紫色为部署，绿色为数据，红色为失败与清理。共享底座与项目资源分开管理。</p><a href="/evidence/architecture.svg"><img class="architecture" src="/evidence/architecture.svg" alt="GitHub Profile Lab 从 Cloudflare Pages 到 AWS Lambda、NAT、GitHub API 与 PostgreSQL 的完整架构图" /></a></section>
+
+    <section class="panel"><h2>交付要求 → 实现 → 证据 → 状态</h2><table><thead><tr><th>交付要求</th><th>实现功能</th><th>代码位置</th><th>验证证据</th><th>当前状态</th></tr></thead><tbody>
+      <tr><td>完整 Hono 产品与 UI</td><td>响应式表单、资料卡、安全说明</td><td><code>src/app.ts</code></td><td>UI 契约测试、Pages build</td><td class="status-local">本地已验证</td></tr>
+      <tr><td>Token 不留存</td><td>一次性请求、白名单映射、提交后清空</td><td><code>src/app.ts</code>、<code>src/github-client.ts</code></td><td>Token 响应/仓储/浏览器存储测试</td><td class="status-local">本地已验证</td></tr>
+      <tr><td>Lambda + API Gateway</td><td>Hono Lambda handler 与 HTTP API</td><td><code>src/lambda.ts</code>、<code>infra/workload.yaml</code></td><td>SAM validate + build；真实 Stack/Health 待补</td><td class="status-cloud">本地已验证，云端待验证</td></tr>
+      <tr><td>私网数据库</td><td>Drizzle schema、迁移 Lambda、PostgreSQL 仓储</td><td><code>src/db/*</code>、<code>drizzle/*</code></td><td>迁移调用和数据库行证据待补</td><td class="status-cloud">云端待验证</td></tr>
+      <tr><td>Cloudflare PR Preview</td><td>PR 构建、不可变部署与 <code>pr-1</code> 别名</td><td><code>.github/workflows/pages-preview.yml</code>、<code>wrangler.jsonc</code></td><td><a href="https://github.com/Tiancheng-Xu/hono-github-profile/actions/runs/31583105489">Action Run 31583105489</a>；<a href="https://pr-1.hono-github-profile.pages.dev">Preview URL</a></td><td class="status-local">云端已验证</td></tr>
+      <tr><td>GitHub Actions + OIDC</td><td>测试、SAM 发布、迁移、Pages 发布</td><td><code>.github/workflows/*</code></td><td><a href="https://github.com/Tiancheng-Xu/hono-github-profile/pull/1">PR #1</a> 的 policy、verify、preview 检查通过；AWS OIDC 发布待执行</td><td class="status-cloud">Cloudflare 已验证；AWS 待验证</td></tr>
+    </tbody></table></section>
+
+    <section class="panel"><h2>关键配置与复现步骤</h2><ol class="proof-list">
+      <li><strong>PR 触发：</strong><code>pages-preview.yml</code> 只接受同仓库的 opened、synchronize、reopened 事件，先执行锁定依赖安装和 <code>pnpm check</code>；fork PR 不获得发布凭证。</li>
+      <li><strong>Pages 构建与隔离：</strong><code>wrangler.jsonc</code> 固定项目 <code>hono-github-profile</code> 和产物 <code>dist/pages</code>；Wrangler 以 <code>pr-${PR_NUMBER}</code> 发布，得到可重复访问、与生产分离的 Preview。</li>
+      <li><strong>最小权限凭证：</strong>GitHub Environment 仅保存 <code>CLOUDFLARE_API_TOKEN</code>，仓库 Variable 保存 <code>CLOUDFLARE_ACCOUNT_ID</code>；Token 限定当前账号的 Pages Write 且设置短有效期，代码、日志和页面都不出现 Token 值。</li>
+      <li><strong>验证与发布边界：</strong>PR #1 的 policy、verify、preview 检查通过后，以 Action Run 和公开 Preview 做证据。AWS 只允许主分支 Release 使用 OIDC 临时凭证；共享底座、迁移、健康检查尚未执行，所以保持“待验证”。</li>
+    </ol></section>
+
+    <section class="grid">
+      <article class="item"><span class="badge">TRUST BOUNDARY</span><h2>权限与安全</h2><ul class="proof-list"><li>RDS 不设公网入口，5432 仅允许 Lambda 安全组。</li><li>GitHub Actions 使用 OIDC 临时凭证，不保存 AWS Access Key。</li><li>运行 Lambda 只读指定 Secret，迁移 Lambda 与运行角色分离。</li><li>Pages Function 只代理当前请求，不记录请求体。</li></ul></article>
+      <article class="item"><span class="badge">FAILURE PATH</span><h2>失败与可观测性</h2><ul class="proof-list"><li>GitHub 超时、权限、限流和上游错误使用稳定安全错误码。</li><li>API/Lambda 日志写入独立 CloudWatch Log Group，并配置保留期。</li><li>健康检查不访问 GitHub、不要求 Token，可单独验证服务入口。</li><li>任何未验证云组件保持“待验证”，不伪造成功证据。</li></ul></article>
+      <article class="item"><span class="badge">COST</span><h2>共享与费用</h2><ul class="proof-list"><li>复用账号级 OIDC Provider；共享 VPC/NAT/PostgreSQL 已获准按独立受保护底座创建，尚未执行。</li><li>项目增量只创建 HTTP API、两个 Lambda、安全组和日志。</li><li>项目清理命令不得包含共享 NAT、RDS、VPC 和 OIDC Provider。</li></ul></article>
+      <article class="item"><span class="badge">LIFECYCLE</span><h2>生命周期与清理</h2><ul class="proof-list"><li>主分支发布生产；PR 只跑测试和 IaC 变更预览。</li><li>项目清理仅删除工作负载 Stack 和 Pages 项目。</li><li>数据库 schema/role 由明确的清理步骤处理，不误删共享实例。</li></ul></article>
+    </section>
+    <footer><a href="/labs/github-profile">返回项目主页</a><a href="https://baby2b.online/">返回作品集</a></footer>
+  </main>
+</body>
+</html>

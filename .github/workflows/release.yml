@@ -1,0 +1,118 @@
+name: Release AWS and Cloudflare
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: hono-github-profile-production
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: us-east-1
+  AWS_STACK_NAME: hono-github-profile-prod
+  CF_PAGES_PROJECT: hono-github-profile
+
+jobs:
+  deploy-aws:
+    runs-on: ubuntu-latest
+    environment: aws-production
+    outputs:
+      api-base-url: ${{ steps.outputs.outputs.api_base_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.17.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: aws-actions/setup-sam@v2
+      - name: Install locked dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Verify before deployment
+        run: pnpm check
+      - name: Configure short-lived AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - name: Build Lambda artifacts
+        run: sam build --template-file infra/workload.yaml
+      - name: Deploy project-owned AWS workload
+        run: >-
+          sam deploy
+          --stack-name "$AWS_STACK_NAME"
+          --region "$AWS_REGION"
+          --s3-bucket "${{ vars.AWS_ARTIFACT_BUCKET }}"
+          --capabilities CAPABILITY_IAM
+          --no-confirm-changeset
+          --no-fail-on-empty-changeset
+          --parameter-overrides
+          StageName=prod
+          VpcId="${{ vars.SHARED_VPC_ID }}"
+          PrivateSubnetIds="${{ vars.SHARED_PRIVATE_SUBNET_IDS }}"
+          DatabaseSecurityGroupId="${{ vars.SHARED_DATABASE_SECURITY_GROUP_ID }}"
+          DatabaseSecretArn="${{ vars.SHARED_DATABASE_SECRET_ARN }}"
+      - name: Read deployed outputs
+        id: outputs
+        shell: bash
+        run: |
+          api_base_url=$(aws cloudformation describe-stacks --stack-name "$AWS_STACK_NAME" --query "Stacks[0].Outputs[?OutputKey=='ApiBaseUrl'].OutputValue" --output text)
+          migration_function=$(aws cloudformation describe-stacks --stack-name "$AWS_STACK_NAME" --query "Stacks[0].Outputs[?OutputKey=='MigrationFunctionName'].OutputValue" --output text)
+          test -n "$api_base_url"
+          test -n "$migration_function"
+          echo "api_base_url=$api_base_url" >> "$GITHUB_OUTPUT"
+          echo "migration_function=$migration_function" >> "$GITHUB_OUTPUT"
+      - name: Run explicit idempotent database migration
+        shell: bash
+        run: |
+          aws lambda invoke --function-name "${{ steps.outputs.outputs.migration_function }}" --payload '{}' --cli-binary-format raw-in-base64-out /tmp/migration-response.json
+          jq -e '.statusCode == 200 and .body == "migration-complete"' /tmp/migration-response.json
+      - name: Verify deployed health endpoint
+        run: curl --fail --retry 5 --retry-all-errors "${{ steps.outputs.outputs.api_base_url }}/api/labs/health"
+
+  deploy-pages:
+    runs-on: ubuntu-latest
+    needs: deploy-aws
+    environment: cloudflare-production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.17.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install locked dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Build Pages and Evidence
+        run: pnpm build:pages
+      - name: Ensure Pages project exists
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        shell: bash
+        run: |
+          pnpm exec wrangler pages project list --json > /tmp/pages-projects.json
+          if ! jq -e --arg name "$CF_PAGES_PROJECT" '.[] | select(.name == $name)' /tmp/pages-projects.json >/dev/null; then
+            pnpm exec wrangler pages project create "$CF_PAGES_PROJECT" --production-branch main
+          fi
+      - name: Configure same-origin AWS proxy target
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: echo "${{ needs.deploy-aws.outputs.api-base-url }}" | pnpm exec wrangler pages secret put AWS_API_BASE_URL --project-name "$CF_PAGES_PROJECT"
+      - name: Deploy Cloudflare Pages
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: pnpm exec wrangler pages deploy dist/pages --project-name "$CF_PAGES_PROJECT" --branch main --commit-dirty=true
