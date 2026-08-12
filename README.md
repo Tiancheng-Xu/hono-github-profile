@@ -6,13 +6,16 @@
 
 - 应用、数据库契约、Cloudflare Pages/Evidence、本项目 AWS SAM 工作负载和 GitHub Actions 已在本地完成并通过验证。
 - AWS 共享 VPC/NAT/PostgreSQL 只通过参数引用，不由本项目 Stack 创建或删除。
-- 真实 AWS Stack、Cloudflare Pages URL、Action Run 和数据库行证据尚未生成，因此 Evidence 中仍标记为“云端待验证”。
+- Cloudflare Pages PR Preview 及对应 GitHub Actions 已真实验证；AWS Stack、API 健康检查和数据库行证据仍待部署后回填。
 
 ## 架构与证据
 
 - 项目主页：`/labs/github-profile`
 - 工作证明：`/evidence/`
 - 完整架构图：`/evidence/architecture.svg`
+- Cloudflare PR Preview：`https://pr-1.hono-github-profile.pages.dev`
+- GitHub PR：`https://github.com/Tiancheng-Xu/hono-github-profile/pull/1`
+- Preview Action Run：`https://github.com/Tiancheng-Xu/hono-github-profile/actions/runs/31583105489`
 - [交付证据矩阵](docs/delivery/evidence-matrix.md)
 - [AWS 复用与费用矩阵](docs/delivery/aws-reuse-matrix.md)
 - [部署、验证与清理手册](docs/delivery/deployment-and-cleanup.md)

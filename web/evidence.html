@@ -11,7 +11,7 @@
 <body>
   <main class="shell">
     <nav class="nav" aria-label="项目导航"><a href="https://baby2b.online/">作品集首页</a><a href="/labs/github-profile">项目主页</a><a href="/evidence/" aria-current="page">工作证明</a></nav>
-    <header class="hero"><div class="eyebrow">EVIDENCE · SECURITY · DELIVERY</div><h1>从一次性 Token<br/>到私网 PostgreSQL</h1><p class="lede">这不是截图集合，而是可追溯的交付记录。云端资源完成部署前，页面只标记本地验证结果；部署 URL、Action Run、Stack ID 和日志证据会在真实运行后补入。</p></header>
+    <header class="hero"><div class="eyebrow">EVIDENCE · SECURITY · DELIVERY</div><h1>从一次性 Token<br/>到私网 PostgreSQL</h1><p class="lede">这不是截图集合，而是可追溯的交付记录。Cloudflare PR Preview 已有真实 URL 和 Action Run；AWS Stack、健康检查和数据库行仍保持“待验证”，不把局部成功写成全链路完成。</p></header>
 
     <section class="panel"><h2>完整架构</h2><p>蓝色为运行请求，紫色为部署，绿色为数据，红色为失败与清理。共享底座与项目资源分开管理。</p><a href="/evidence/architecture.svg"><img class="architecture" src="/evidence/architecture.svg" alt="GitHub Profile Lab 从 Cloudflare Pages 到 AWS Lambda、NAT、GitHub API 与 PostgreSQL 的完整架构图" /></a></section>
 
@@ -20,13 +20,21 @@
       <tr><td>Token 不留存</td><td>一次性请求、白名单映射、提交后清空</td><td><code>src/app.ts</code>、<code>src/github-client.ts</code></td><td>Token 响应/仓储/浏览器存储测试</td><td class="status-local">本地已验证</td></tr>
       <tr><td>Lambda + API Gateway</td><td>Hono Lambda handler 与 HTTP API</td><td><code>src/lambda.ts</code>、<code>infra/workload.yaml</code></td><td>SAM validate + build；真实 Stack/Health 待补</td><td class="status-cloud">本地已验证，云端待验证</td></tr>
       <tr><td>私网数据库</td><td>Drizzle schema、迁移 Lambda、PostgreSQL 仓储</td><td><code>src/db/*</code>、<code>drizzle/*</code></td><td>迁移调用和数据库行证据待补</td><td class="status-cloud">云端待验证</td></tr>
-      <tr><td>GitHub Actions + OIDC</td><td>测试、SAM 发布、迁移、Pages 发布</td><td><code>.github/workflows/*</code></td><td>Workflow 契约测试；Action Run URL 待补</td><td class="status-cloud">本地已验证，远端待验证</td></tr>
+      <tr><td>Cloudflare PR Preview</td><td>PR 构建、不可变部署与 <code>pr-1</code> 别名</td><td><code>.github/workflows/pages-preview.yml</code>、<code>wrangler.jsonc</code></td><td><a href="https://github.com/Tiancheng-Xu/hono-github-profile/actions/runs/31583105489">Action Run 31583105489</a>；<a href="https://pr-1.hono-github-profile.pages.dev">Preview URL</a></td><td class="status-local">云端已验证</td></tr>
+      <tr><td>GitHub Actions + OIDC</td><td>测试、SAM 发布、迁移、Pages 发布</td><td><code>.github/workflows/*</code></td><td><a href="https://github.com/Tiancheng-Xu/hono-github-profile/pull/1">PR #1</a> 的 policy、verify、preview 检查通过；AWS OIDC 发布待执行</td><td class="status-cloud">Cloudflare 已验证；AWS 待验证</td></tr>
     </tbody></table></section>
+
+    <section class="panel"><h2>关键配置与复现步骤</h2><ol class="proof-list">
+      <li><strong>PR 触发：</strong><code>pages-preview.yml</code> 只接受同仓库的 opened、synchronize、reopened 事件，先执行锁定依赖安装和 <code>pnpm check</code>；fork PR 不获得发布凭证。</li>
+      <li><strong>Pages 构建与隔离：</strong><code>wrangler.jsonc</code> 固定项目 <code>hono-github-profile</code> 和产物 <code>dist/pages</code>；Wrangler 以 <code>pr-${PR_NUMBER}</code> 发布，得到可重复访问、与生产分离的 Preview。</li>
+      <li><strong>最小权限凭证：</strong>GitHub Environment 仅保存 <code>CLOUDFLARE_API_TOKEN</code>，仓库 Variable 保存 <code>CLOUDFLARE_ACCOUNT_ID</code>；Token 限定当前账号的 Pages Write 且设置短有效期，代码、日志和页面都不出现 Token 值。</li>
+      <li><strong>验证与发布边界：</strong>PR #1 的 policy、verify、preview 检查通过后，以 Action Run 和公开 Preview 做证据。AWS 只允许主分支 Release 使用 OIDC 临时凭证；共享底座、迁移、健康检查尚未执行，所以保持“待验证”。</li>
+    </ol></section>
 
     <section class="grid">
       <article class="item"><span class="badge">TRUST BOUNDARY</span><h2>权限与安全</h2><ul class="proof-list"><li>RDS 不设公网入口，5432 仅允许 Lambda 安全组。</li><li>GitHub Actions 使用 OIDC 临时凭证，不保存 AWS Access Key。</li><li>运行 Lambda 只读指定 Secret，迁移 Lambda 与运行角色分离。</li><li>Pages Function 只代理当前请求，不记录请求体。</li></ul></article>
       <article class="item"><span class="badge">FAILURE PATH</span><h2>失败与可观测性</h2><ul class="proof-list"><li>GitHub 超时、权限、限流和上游错误使用稳定安全错误码。</li><li>API/Lambda 日志写入独立 CloudWatch Log Group，并配置保留期。</li><li>健康检查不访问 GitHub、不要求 Token，可单独验证服务入口。</li><li>任何未验证云组件保持“待验证”，不伪造成功证据。</li></ul></article>
-      <article class="item"><span class="badge">COST</span><h2>共享与费用</h2><ul class="proof-list"><li>复用账号级 OIDC Provider；共享 VPC/NAT/PostgreSQL 尚未获准创建。</li><li>项目增量只创建 HTTP API、两个 Lambda、安全组和日志。</li><li>NAT/RDS 若创建将归受保护共享底座，不进入项目删除命令。</li></ul></article>
+      <article class="item"><span class="badge">COST</span><h2>共享与费用</h2><ul class="proof-list"><li>复用账号级 OIDC Provider；共享 VPC/NAT/PostgreSQL 已获准按独立受保护底座创建，尚未执行。</li><li>项目增量只创建 HTTP API、两个 Lambda、安全组和日志。</li><li>项目清理命令不得包含共享 NAT、RDS、VPC 和 OIDC Provider。</li></ul></article>
       <article class="item"><span class="badge">LIFECYCLE</span><h2>生命周期与清理</h2><ul class="proof-list"><li>主分支发布生产；PR 只跑测试和 IaC 变更预览。</li><li>项目清理仅删除工作负载 Stack 和 Pages 项目。</li><li>数据库 schema/role 由明确的清理步骤处理，不误删共享实例。</li></ul></article>
     </section>
     <footer><a href="/labs/github-profile">返回项目主页</a><a href="https://baby2b.online/">返回作品集</a></footer>
